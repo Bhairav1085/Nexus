@@ -1,0 +1,9 @@
+{
+  "case_id": "CASE-789D4CC16CB8",
+  "custody_status": "SEALED_READ_ONLY",
+  "input_sha256": "789d4cc16cb857fc9ac21a8c942f6f64ba09d779f9da496c488e0efb52ee56fe",
+  "output_sha256": "7e5f70dc842044bfb353c3928de80477342d88ce26dbdcd595ba09a8f3c90985",
+  "sealed_at_ist": "2026-12-18T18:16:10+05:30",
+  "sealed_at_utc": "2026-12-18T12:46:10+00:00",
+  "section_63_bsa_note": "Offline SHA-256 chain-of-custody record for Section 63(4) BSA purposes. This draft is generated from local, read-only evidence hashes; it requires human signatories and does not by itself constitute a legal certificate."
+}

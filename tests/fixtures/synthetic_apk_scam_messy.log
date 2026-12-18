@@ -1,0 +1,8 @@
+01-15 10:00:00.000  1000  1000 I raw.healthd: healthd poll raw.timestamp=1705312800000 raw.ts=1705312800
+01-15 10:00:01.000  2000  2000 D raw.text: package:com.scam.pay/.MainActivity raw.line=42 raw.host=com.scam.pay raw.lease=/data/local/tmp/com.scam.pay raw.info=installed
+01-15 10:00:02.000  2000  2000 D raw.timestamp: 2024-01-15T10:00:02Z raw.text: downloading /sdcard/Download/scam_payload.apk and com.scam.pay.apk
+01-15 10:00:03.000  2000  2000 I raw.api: POST https://evil-scam.tk/api/collect?campaign=apk-drop
+01-15 10:00:04.000  2000  2000 D raw.host: https://com.scam.host/install (actual network host test)
+01-15 10:00:05.000  2000  2000 I raw.info: callback https://scam-app.firebaseio.com/users.json
+01-15 10:00:06.000  2000  2000 W raw.lease: outbound 203.0.113.45 and 198.51.100.7:8080
+01-15 10:00:07.000  2000  2000 D raw.ts: bot 123456789:AAH_abcdefghijklmnopqrstuvwxyz012345 chat -1001234567890

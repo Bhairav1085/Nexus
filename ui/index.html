@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' http://127.0.0.1:* http://localhost:* http://[::1]:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>NetTrace-AI Offline Triage Console</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080d14;
+      --bg-grid: rgba(121, 156, 192, 0.045);
+      --panel: #101923;
+      --panel-raised: #142130;
+      --panel-soft: #0c141e;
+      --border: #253548;
+      --border-strong: #36506b;
+      --text: #e7eef7;
+      --text-muted: #9eb0c4;
+      --text-faint: #71859c;
+      --accent: #4fd1c5;
+      --accent-strong: #2bb8ac;
+      --accent-ink: #04211f;
+      --blue: #73b7ff;
+      --red: #ff6b6b;
+      --red-bg: rgba(255, 107, 107, 0.12);
+      --red-border: rgba(255, 107, 107, 0.42);
+      --yellow: #f4c95d;
+      --yellow-bg: rgba(244, 201, 93, 0.12);
+      --yellow-border: rgba(244, 201, 93, 0.42);
+      --green: #65d68a;
+      --green-bg: rgba(101, 214, 138, 0.12);
+      --green-border: rgba(101, 214, 138, 0.42);
+      --neutral-bg: rgba(158, 176, 196, 0.1);
+      --neutral-border: rgba(158, 176, 196, 0.32);
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    [hidden] { display: none !important; }
+
+    html { background: var(--bg); }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.5;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px),
+        radial-gradient(circle at 12% 0%, rgba(79, 209, 197, 0.11), transparent 34rem),
+        radial-gradient(circle at 100% 8%, rgba(115, 183, 255, 0.09), transparent 30rem);
+      background-size: 34px 34px, 34px 34px, auto, auto;
+    }
+
+    button, input { font: inherit; }
+
+    code, .mono { font-family: var(--mono); }
+
+    code {
+      color: #bfe9e4;
+      background: rgba(79, 209, 197, 0.09);
+      border: 1px solid rgba(79, 209, 197, 0.16);
+      border-radius: 5px;
+      padding: 0.08em 0.36em;
+      font-size: 0.9em;
+      overflow-wrap: anywhere;
+    }
+
+    .shell {
+      width: min(1320px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 40px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 18px;
+      padding: 8px 2px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+
+    .brand-mark {
+      flex: 0 0 auto;
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      border-radius: 13px;
+      border: 1px solid rgba(79, 209, 197, 0.55);
+      background: linear-gradient(145deg, rgba(79, 209, 197, 0.2), rgba(115, 183, 255, 0.08));
+      color: #d8fffb;
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      box-shadow: 0 0 28px rgba(79, 209, 197, 0.13);
+    }
+
+    h1, h2, p { margin-top: 0; }
+
+    h1 { margin-bottom: 2px; font-size: clamp(1.3rem, 2.4vw, 1.75rem); letter-spacing: -0.02em; }
+
+    h2 { margin-bottom: 4px; font-size: 1.03rem; letter-spacing: -0.01em; }
+
+    .subtitle { margin-bottom: 0; color: var(--text-muted); font-size: 0.9rem; }
+
+    .offline-pill {
+      flex: 0 0 auto;
+      border: 1px solid rgba(101, 214, 138, 0.42);
+      background: rgba(101, 214, 138, 0.1);
+      color: #b8f4ca;
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(20, 33, 48, 0.92), rgba(14, 23, 34, 0.94));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .hint, .field-hint {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    .field-hint { margin-top: 6px; font-size: 0.79rem; color: var(--text-faint); }
+
+    .tag {
+      flex: 0 0 auto;
+      max-width: 100%;
+      border: 1px solid var(--border-strong);
+      background: rgba(115, 183, 255, 0.08);
+      color: #c5def8;
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      white-space: nowrap;
+    }
+
+    .api-controls {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 9px;
+      min-width: min(100%, 520px);
+    }
+
+    .api-controls input { flex: 1 1 260px; min-width: 210px; }
+
+    .health-detail {
+      margin: 0;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 0.79rem;
+      overflow-wrap: anywhere;
+    }
+
+    .grid.two-col {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.8fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .grid.two-col > .panel { margin-bottom: 16px; }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .field { min-width: 0; }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      color: #c8d7e8;
+      font-size: 0.83rem;
+      font-weight: 650;
+    }
+
+    input[type="text"], input[type="url"], select {
+      width: 100%;
+      min-height: 41px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #0b131d;
+      color: var(--text);
+      padding: 9px 11px;
+      outline: none;
+      transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
+    }
+
+    input[type="text"]::placeholder, input[type="url"]::placeholder { color: #61758d; }
+
+    input[type="text"]:focus, input[type="url"]:focus, select:focus {
+      border-color: var(--accent);
+      background: #0d1722;
+      box-shadow: 0 0 0 3px rgba(79, 209, 197, 0.16);
+    }
+
+    input[type="file"] {
+      width: 100%;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #0b131d;
+      color: var(--text-muted);
+      padding: 8px;
+      cursor: pointer;
+    }
+
+    input[type="file"]::file-selector-button {
+      margin-right: 10px;
+      border: 1px solid rgba(79, 209, 197, 0.36);
+      border-radius: 6px;
+      background: rgba(79, 209, 197, 0.12);
+      color: #d5fffb;
+      padding: 5px 9px;
+      font: inherit;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .checkbox-field {
+      grid-column: 1 / -1;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: rgba(8, 13, 20, 0.42);
+      padding: 10px 12px;
+    }
+
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 0;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .switch-label input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent-strong);
+      cursor: pointer;
+    }
+
+    .inline-control { display: flex; gap: 9px; align-items: stretch; }
+    .inline-control input { flex: 1 1 auto; min-width: 0; }
+    .inline-control .btn { flex: 0 0 auto; }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(54, 80, 107, 0.5);
+    }
+
+    .btn {
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 8px 13px;
+      color: var(--text);
+      background: #152334;
+      font-weight: 650;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: transform 100ms ease, border-color 120ms ease, background 120ms ease, opacity 120ms ease;
+    }
+
+    .btn:hover:not(:disabled) { border-color: #527396; background: #1b2c40; }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .btn-primary {
+      border-color: rgba(79, 209, 197, 0.72);
+      background: linear-gradient(180deg, #63ddd2, #3cc6ba);
+      color: var(--accent-ink);
+      box-shadow: 0 8px 22px rgba(43, 184, 172, 0.18);
+    }
+
+    .btn-primary:hover:not(:disabled) { border-color: #9bf7ef; background: linear-gradient(180deg, #7be8df, #49d2c6); }
+
+    .btn-secondary { background: #172638; }
+
+    .btn-ghost {
+      border-color: var(--border);
+      background: transparent;
+      color: #b9cce0;
+    }
+
+    .btn-ghost:hover:not(:disabled) { background: rgba(115, 183, 255, 0.08); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--neutral-border);
+      background: var(--neutral-bg);
+      color: #d5e0ed;
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 0.72rem;
+      font-weight: 750;
+      letter-spacing: 0.045em;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .badge-pending { border-color: rgba(115, 183, 255, 0.38); background: rgba(115, 183, 255, 0.1); color: #cfe5ff; }
+    .badge-ok { border-color: var(--green-border); background: var(--green-bg); color: #c5f7d5; }
+    .badge-degraded { border-color: var(--yellow-border); background: var(--yellow-bg); color: #ffe8a8; }
+    .badge-error { border-color: var(--red-border); background: var(--red-bg); color: #ffc1c1; }
+    .badge-neutral { border-color: var(--neutral-border); background: var(--neutral-bg); color: #c7d4e3; }
+    .badge-red { border-color: var(--red-border); background: var(--red-bg); color: #ffc1c1; }
+    .badge-yellow { border-color: var(--yellow-border); background: var(--yellow-bg); color: #ffe8a8; }
+    .badge-green { border-color: var(--green-border); background: var(--green-bg); color: #c5f7d5; }
+    .badge-warning { border-color: var(--yellow-border); background: var(--yellow-bg); color: #ffe8a8; letter-spacing: 0.035em; }
+    .badge-cached-true { border-color: rgba(115, 183, 255, 0.45); background: rgba(115, 183, 255, 0.12); color: #d4e8ff; }
+    .badge-cached-false { border-color: var(--neutral-border); background: var(--neutral-bg); color: #c7d4e3; }
+
+    .status-bar {
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+      border-radius: var(--radius-sm);
+      background: rgba(13, 23, 34, 0.92);
+      color: #cbd9e8;
+      padding: 10px 13px;
+      margin-bottom: 16px;
+      font-size: 0.87rem;
+      overflow-wrap: anywhere;
+    }
+
+    .status-info { border-left-color: var(--blue); }
+    .status-success { border-left-color: var(--green); background: rgba(24, 52, 38, 0.72); color: #d7f7e1; }
+    .status-warn { border-left-color: var(--yellow); background: rgba(59, 47, 22, 0.72); color: #ffedbc; }
+    .status-error { border-left-color: var(--red); background: rgba(65, 28, 32, 0.76); color: #ffd0d0; }
+    .status-busy { border-left-color: var(--accent); background: rgba(18, 49, 51, 0.76); color: #cffffa; }
+
+    .verdict-banner {
+      border-left-width: 5px;
+      transition: background 160ms ease, border-color 160ms ease;
+    }
+
+    .verdict-neutral { border-left-color: var(--neutral-border); }
+    .verdict-red { border-left-color: var(--red); background: linear-gradient(110deg, rgba(255, 107, 107, 0.13), rgba(16, 25, 35, 0.94) 48%); border-color: var(--red-border); }
+    .verdict-yellow { border-left-color: var(--yellow); background: linear-gradient(110deg, rgba(244, 201, 93, 0.12), rgba(16, 25, 35, 0.94) 48%); border-color: var(--yellow-border); }
+    .verdict-green { border-left-color: var(--green); background: linear-gradient(110deg, rgba(101, 214, 138, 0.11), rgba(16, 25, 35, 0.94) 48%); border-color: var(--green-border); }
+
+    .verdict-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .banner-badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .banner-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 22px;
+      align-items: flex-start;
+    }
+
+    .banner-meta > div { display: grid; gap: 2px; }
+    .meta-label { display: block; color: var(--text-faint); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+    .banner-meta strong { font-family: var(--mono); font-size: 0.88rem; font-weight: 650; overflow-wrap: anywhere; }
+
+    .verdict-reason { margin: 14px 0 4px; color: #eef5fd; font-size: 0.96rem; overflow-wrap: anywhere; }
+    .verdict-reason .meta-label { display: inline; margin-right: 8px; }
+    .verdict-meta { margin: 0; color: var(--text-muted); font-family: var(--mono); font-size: 0.77rem; overflow-wrap: anywhere; }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: rgba(8, 13, 20, 0.38);
+    }
+
+    .data-table { width: 100%; border-collapse: collapse; min-width: 720px; }
+
+    .data-table th {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-strong);
+      background: rgba(21, 35, 52, 0.9);
+      color: #bfd0e4;
+      font-size: 0.75rem;
+      letter-spacing: 0.055em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .data-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(37, 53, 72, 0.7);
+      vertical-align: top;
+      color: #d9e5f2;
+      font-size: 0.84rem;
+      overflow-wrap: anywhere;
+    }
+
+    .data-table tbody tr:last-child td { border-bottom: 0; }
+    .data-table tbody tr:hover td { background: rgba(115, 183, 255, 0.035); }
+    .data-table .empty { color: var(--text-faint); text-align: center; padding: 22px 12px; }
+    .data-table .mono { font-family: var(--mono); font-size: 0.79rem; }
+
+    .json-viewer {
+      margin: 0;
+      min-height: 132px;
+      max-height: 520px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: #071019;
+      color: #cce6f7;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 0.79rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .badge-observed {
+      border-color: rgba(79, 209, 197, 0.45);
+      background: rgba(79, 209, 197, 0.1);
+      color: #c9fffa;
+    }
+
+    .badge-no-ts {
+      border-color: var(--yellow-border);
+      background: var(--yellow-bg);
+      color: #ffe8a8;
+    }
+
+    .custody-meta {
+      margin: 0 0 12px;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: rgba(8, 13, 20, 0.38);
+      color: var(--text-muted);
+      padding: 9px 11px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      overflow-wrap: anywhere;
+    }
+
+    .timeline-controls {
+      display: flex;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 13px;
+    }
+
+    .timeline-controls .field { flex: 1 1 320px; margin: 0; }
+    .timeline-controls .timeline-severity-field { flex: 0 1 190px; }
+
+    .timeline-list { display: grid; gap: 10px; }
+
+    .timeline-item {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      gap: 11px;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--neutral-border);
+      border-radius: var(--radius-sm);
+      background: rgba(8, 13, 20, 0.38);
+      padding: 11px 12px;
+    }
+
+    .timeline-item.timeline-red { border-left-color: var(--red); }
+    .timeline-item.timeline-yellow { border-left-color: var(--yellow); }
+    .timeline-item.timeline-green { border-left-color: var(--green); }
+    .timeline-item.timeline-neutral { border-left-color: var(--neutral-border); }
+    .timeline-item.timeline-unordered { border-style: dashed; border-left-style: solid; background: rgba(244, 201, 93, 0.035); }
+
+    .timeline-rail {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      background: #0b141f;
+      color: #cfe2f5;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .timeline-item.timeline-red .timeline-rail { border-color: var(--red-border); color: #ffc1c1; }
+    .timeline-item.timeline-yellow .timeline-rail { border-color: var(--yellow-border); color: #ffe8a8; }
+    .timeline-item.timeline-green .timeline-rail { border-color: var(--green-border); color: #c5f7d5; }
+
+    .timeline-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .timeline-time {
+      display: grid;
+      gap: 2px;
+      color: #cde1f4;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      overflow-wrap: anywhere;
+    }
+
+    .timeline-time .timeline-raw { color: var(--text-faint); font-size: 0.72rem; }
+    .timeline-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .timeline-title { margin-bottom: 3px; color: #eef5fd; font-weight: 650; overflow-wrap: anywhere; }
+    .timeline-meta, .timeline-reason { margin: 0; color: var(--text-muted); font-size: 0.8rem; overflow-wrap: anywhere; }
+    .timeline-reason { margin-top: 4px; }
+    .timeline-meta .mono { font-size: 0.77rem; }
+
+    .timeline-empty {
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-faint);
+      padding: 20px 14px;
+      text-align: center;
+      font-size: 0.86rem;
+    }
+
+    .footer {
+      margin-top: 18px;
+      padding: 14px 2px 0;
+      color: var(--text-faint);
+      font-size: 0.78rem;
+      text-align: center;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 940px) {
+      .grid.two-col { grid-template-columns: 1fr; }
+      .api-panel .panel-head { flex-direction: column; }
+      .api-controls { justify-content: flex-start; width: 100%; min-width: 0; }
+    }
+
+    @media (max-width: 640px) {
+      .shell { width: min(100% - 20px, 1320px); padding-top: 16px; }
+      .topbar { align-items: flex-start; }
+      .field-grid { grid-template-columns: 1fr; }
+      .panel { padding: 15px; }
+      .panel-head { flex-direction: column; }
+      .inline-control { flex-direction: column; }
+      .banner-meta { gap: 12px; }
+      .timeline-item { grid-template-columns: 28px minmax(0, 1fr); }
+    }
+
+    @media print {
+      :root { color-scheme: light; }
+      * { box-shadow: none !important; text-shadow: none !important; }
+      body {
+        background: #ffffff !important;
+        color: #111111 !important;
+        font-size: 10.5pt;
+      }
+      .shell { width: 100%; max-width: none; margin: 0; padding: 0; }
+      .api-panel, .grid.two-col, .actions, .status-bar, .footer, #raw-json-panel,
+      .timeline-controls, .btn, .offline-pill, .topbar .brand-mark {
+        display: none !important;
+      }
+      .topbar { margin: 0 0 10px; padding: 0; }
+      .topbar .subtitle { color: #333333 !important; }
+      h1, h2 { color: #111111 !important; }
+      .panel {
+        background: #ffffff !important;
+        border: 1px solid #777777 !important;
+        color: #111111 !important;
+        margin: 0 0 10px !important;
+        padding: 10px 12px !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .hint, .field-hint, .health-detail, .verdict-meta, .custody-meta,
+      .timeline-meta, .timeline-reason, .timeline-time, .timeline-raw, .timeline-empty {
+        color: #333333 !important;
+      }
+      .badge, .tag {
+        border: 1px solid #555555 !important;
+        background: #ffffff !important;
+        color: #111111 !important;
+      }
+      .verdict-red, .verdict-yellow, .verdict-green, .verdict-neutral,
+      .timeline-item, .timeline-item.timeline-unordered {
+        background: #ffffff !important;
+        border: 1px solid #777777 !important;
+        border-left-width: 4px !important;
+      }
+      .verdict-red { border-left-color: #b42318 !important; }
+      .verdict-yellow { border-left-color: #a15c00 !important; }
+      .verdict-green { border-left-color: #16794a !important; }
+      .timeline-item.timeline-red { border-left-color: #b42318 !important; }
+      .timeline-item.timeline-yellow { border-left-color: #a15c00 !important; }
+      .timeline-item.timeline-green { border-left-color: #16794a !important; }
+      .timeline-item { break-inside: avoid; page-break-inside: avoid; }
+      .timeline-rail { background: #ffffff !important; color: #111111 !important; border-color: #555555 !important; }
+      .data-table { min-width: 0; }
+      .data-table th { background: #eeeeee !important; color: #111111 !important; border-bottom: 1px solid #777777 !important; }
+      .data-table td { color: #111111 !important; border-bottom: 1px solid #cccccc !important; }
+      .table-wrap { overflow: visible !important; border-color: #777777 !important; background: #ffffff !important; }
+      .json-viewer {
+        background: #ffffff !important;
+        color: #111111 !important;
+        border: 1px solid #777777 !important;
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      a { color: #111111 !important; text-decoration: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">NT</div>
+        <div>
+          <h1>NetTrace-AI</h1>
+          <p class="subtitle">Offline forensic triage console · read-only intake · local evidence sealing</p>
+        </div>
+      </div>
+      <div class="offline-pill" title="No external network calls">Offline / zero-egress</div>
+    </header>
+
+    <section class="panel api-panel" aria-labelledby="api-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="api-heading">API endpoint</h2>
+          <p class="hint">Loopback-only. Default <code>http://127.0.0.1:8000</code>. Remote hosts are rejected by this UI.</p>
+        </div>
+        <div class="api-controls">
+          <label class="sr-only" for="api-base">API base URL</label>
+          <input id="api-base" type="url" value="http://127.0.0.1:8000" spellcheck="false" autocomplete="off" placeholder="http://127.0.0.1:8000">
+          <button id="ping-health" class="btn btn-secondary" type="button">Ping /health</button>
+          <span id="health-badge" class="badge badge-pending" role="status">CHECKING</span>
+        </div>
+      </div>
+      <p id="health-detail" class="health-detail">Waiting for health check...</p>
+    </section>
+
+    <div class="grid two-col">
+      <section class="panel" aria-labelledby="triage-heading">
+        <div class="panel-head">
+          <div>
+            <h2 id="triage-heading">Run triage</h2>
+            <p class="hint">Upload an artifact or point to a local file. Intake copies evidence read-only; originals are never modified.</p>
+          </div>
+          <span class="tag">POST /triage</span>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="file-input">Artifact upload</label>
+            <input id="file-input" type="file" accept=".csv,.txt,.log,.json,.db,.sqlite,.sqlite3,.apk,.zip,.gz,.tar">
+            <p class="field-hint">Multipart field <code>file</code>; upload takes precedence over local path.</p>
+          </div>
+          <div class="field">
+            <label for="local-path">Local path (optional)</label>
+            <input id="local-path" type="text" placeholder="C:\evidence\history.csv or /evidence/history.csv" spellcheck="false" autocomplete="off">
+            <p class="field-hint">Used as JSON <code>path</code> when no file is selected.</p>
+          </div>
+          <div class="field checkbox-field">
+            <label class="switch-label" for="seal-toggle">
+              <input id="seal-toggle" type="checkbox" checked>
+              <span>Seal case</span>
+            </label>
+            <p class="field-hint">Sends <code>seal=true</code> to generate the SHA-256 custody seal and summary.</p>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="run-triage" class="btn btn-primary" type="button">Run Triage</button>
+          <button id="export-json" class="btn btn-secondary" type="button" disabled>Export JSON</button>
+          <button id="export-csv" class="btn btn-secondary" type="button" disabled>Export CSV (Flattened IOCs)</button>
+          <button id="toggle-raw" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="raw-json-panel" disabled>Toggle Raw JSON</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="seal-heading">
+        <div class="panel-head">
+          <div>
+            <h2 id="seal-heading">Fetch custody seal</h2>
+            <p class="hint">Case ID is auto-filled after triage. Use it to retrieve the stored summary from <code>GET /seals/{case_id}</code>.</p>
+          </div>
+          <span class="tag">GET /seals/{case_id}</span>
+        </div>
+        <div class="field">
+          <label for="case-id">Case ID</label>
+          <div class="inline-control">
+            <input id="case-id" type="text" placeholder="CASE-..." spellcheck="false" autocomplete="off" maxlength="128">
+            <button id="fetch-seal" class="btn btn-secondary" type="button">Fetch Seal</button>
+          </div>
+          <p class="field-hint">If present when running triage, this case ID is submitted; otherwise the API generates one.</p>
+        </div>
+      </section>
+    </div>
+
+    <div id="status-bar" class="status-bar status-info" role="status" aria-live="polite">Ready. All requests stay on the local machine.</div>
+
+    <section id="verdict-panel" class="panel verdict-banner verdict-neutral" aria-labelledby="verdict-heading" aria-live="polite">
+      <div class="verdict-top">
+        <div>
+          <h2 id="verdict-heading">Verdict</h2>
+          <div class="banner-badges">
+            <span id="verdict-badge" class="badge badge-neutral">NO VERDICT</span>
+            <span id="cached-badge" class="badge badge-neutral">Cached: —</span>
+          </div>
+        </div>
+        <div class="banner-meta">
+          <div><span class="meta-label">Case ID</span><strong id="case-id-display">—</strong></div>
+          <div><span class="meta-label">Confidence</span><strong id="confidence-display">—</strong></div>
+        </div>
+      </div>
+      <p class="verdict-reason"><span class="meta-label">Reason / rationale</span><span id="verdict-reason">Run triage to see the deterministic or AI-assisted verdict and rationale.</span></p>
+      <p id="verdict-meta" class="verdict-meta">No intake data loaded.</p>
+    </section>
+
+    <section id="timeline-panel" class="panel" aria-labelledby="timeline-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="timeline-heading">Chronological Evidence Timeline <span class="badge badge-observed">OBSERVED ARTIFACTS ONLY</span></h2>
+          <p class="hint">Device/artifact log timestamps only. <code>forensic_seal.py</code> custody and seal timestamps are kept separate below and are never mixed into this observed timeline.</p>
+        </div>
+        <span id="timeline-count" class="tag">0 events</span>
+      </div>
+      <p id="timeline-custody-meta" class="custody-meta">Custody/seal timestamps are shown separately and excluded from the observed timeline.</p>
+      <div class="timeline-controls">
+        <div class="field">
+          <label for="timeline-search">Search timeline</label>
+          <input id="timeline-search" type="text" placeholder="Record ID, URL, title, timestamp, flag, verdict..." spellcheck="false" autocomplete="off">
+        </div>
+        <div class="field timeline-severity-field">
+          <label for="timeline-severity">Severity filter</label>
+          <select id="timeline-severity">
+            <option value="ALL">All severities</option>
+            <option value="RED">RED</option>
+            <option value="YELLOW">YELLOW</option>
+            <option value="GREEN">GREEN</option>
+          </select>
+        </div>
+      </div>
+      <div id="timeline-list" class="timeline-list">
+        <div class="timeline-empty">No timeline events yet. Run triage to project observed artifacts in chronological order.</div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="findings-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="findings-heading">Record findings</h2>
+          <p class="hint">Per-record verdicts, cache state, confidence, and machine rationale.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Record</th><th>Verdict</th><th>Cached</th><th>Confidence</th><th>Reason / rationale</th></tr>
+          </thead>
+          <tbody id="findings-body">
+            <tr><td colspan="5" class="empty">No findings yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="iocs-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="iocs-heading">Extracted IOCs <span class="badge badge-warning">UNVERIFIED OFFLINE LEADS</span></h2>
+          <p class="hint">Indicator candidates extracted from record metadata by the offline extractor, grouped by value and type. Leads only — not proof of maliciousness or attribution. CSV export keeps the ungrouped raw IOC rows.</p>
+        </div>
+        <span id="ioc-count" class="tag">0 unique · 0 raw hits</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Indicator value</th><th>Type</th><th>Hit count</th><th>Sample record IDs</th><th>Verdict</th><th title="Highest IOC bundle confidence across grouped hits">Confidence</th></tr>
+          </thead>
+          <tbody id="iocs-body">
+            <tr><td colspan="6" class="empty">No indicators extracted yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="seal-json-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="seal-json-heading">Chain-of-custody / seal JSON</h2>
+          <p class="hint">Returned <code>CaseSeal</code> record or summary fetched from the API. Human signatories are still required for Section 63(4) BSA certification.</p>
+        </div>
+        <span id="seal-source" class="tag">No seal</span>
+      </div>
+      <pre id="seal-json" class="json-viewer">No custody seal loaded.</pre>
+    </section>
+
+    <section id="raw-json-panel" class="panel" aria-labelledby="raw-json-heading" hidden>
+      <div class="panel-head">
+        <div>
+          <h2 id="raw-json-heading">Raw API JSON</h2>
+          <p class="hint">Latest health, triage, and seal responses as returned by the local API.</p>
+        </div>
+      </div>
+      <pre id="raw-json" class="json-viewer">No API data yet.</pre>
+    </section>
+
+    <footer class="footer">NetTrace-AI · Strictly offline UI · No CDNs, remote fonts, telemetry, or external fetches.</footer>
+  </div>
+  <noscript>This console needs local JavaScript enabled to call the loopback API.</noscript>
+  <script src="app.js" defer></script>
+</body>
+</html>
